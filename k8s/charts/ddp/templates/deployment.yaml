@@ -1,0 +1,94 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "ddp.name" . }}
+  labels:
+    {{- include "ddp.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: ddp
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        {{- include "ddp.labels" . | nindent 8 }}
+      annotations:
+        # Restart the pods when the ConfigMap changes.
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: wait-for-valkey
+          image: busybox:1.38
+          command: ["sh", "-c", "until nc -z {{ .Values.config.valkeyHost }} {{ .Values.config.valkeyPort }}; do echo waiting for valkey; sleep 2; done"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+        - name: wait-for-rustfs
+          image: busybox:1.38
+          command: ["sh", "-c", "until nc -z rustfs-service 9000; do echo waiting for rustfs; sleep 2; done"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      containers:
+        - name: ddp
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}{{ if .Values.image.digest }}@{{ .Values.image.digest }}{{ end }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: {{ include "ddp.name" . }}-config
+          env:
+            - name: S3_ACCESS_KEY_FILE
+              value: /run/secrets/rustfs/RUSTFS_ACCESS_KEY
+            - name: S3_SECRET_KEY_FILE
+              value: /run/secrets/rustfs/RUSTFS_SECRET_KEY
+          volumeMounts:
+            - name: rustfs-credentials
+              mountPath: /run/secrets/rustfs
+              readOnly: true
+          livenessProbe:
+            httpGet:
+              path: /version
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities:
+              drop: ["ALL"]
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            fsGroup: 65534
+            seccompProfile:
+              type: RuntimeDefault
+      volumes:
+        - name: rustfs-credentials
+          secret:
+            secretName: {{ .Values.credentialsSecret }}
+            defaultMode: 0440

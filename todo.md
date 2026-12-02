@@ -158,9 +158,9 @@
 
 ## J. Helm and Kustomize
 
-- [ ] Create a Helm chart for the application (checklist item 5.3).
+- [x] Create a Helm chart for the application (checklist item 5.3).
 - [ ] Move all hardcoded values into `values.yaml`.
-- [ ] Add a `values-dev.yaml` file.
+- [x] Add a `values-dev.yaml` file.
 - [ ] Run `helm lint` and `helm template` in CI.
 - [ ] Create Kustomize manifests for the infrastructure resources, such as Valkey and RustFS (checklist item 5.3).
 - [ ] Decide which tool to use for each layer. Helm for the app and Kustomize for the infrastructure is the usual pattern (**decide**).
@@ -310,6 +310,6 @@
 - [ ] Create a `.vscode` folder with recommended extensions
 - [ ] Decide whether to run a SonarQube server or use Terraform for it
 
-## Storage
-
-- [ ] Replace RustFS with a version that has no GUI or web app
+helm lint in the lint CI job.
+helm template piped into kubeconform or checkov, which you already use for Kubernetes files through Terrascan.
+Keep the Venom suite (section M) pointed at the chart release, not at raw manifests.
