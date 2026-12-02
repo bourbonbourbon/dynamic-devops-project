@@ -2,7 +2,6 @@ replicaCount: 1
 
 image:
   tag: "0.4.4-dev"
-  pullPolicy: Always
 
 config:
   s3Bucket: "avg-temp-dev"

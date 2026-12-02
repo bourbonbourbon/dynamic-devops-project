@@ -3,7 +3,6 @@ kind: Kustomization
 
 resources:
   - ddp-namespace.yml
-  - ddp-secrets.yml
   - rustfs/rustfs-pv.yml
   - rustfs/rustfs-pvc.yml
   - rustfs/rustfs-deployment.yml
