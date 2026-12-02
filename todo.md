@@ -314,3 +314,4 @@ helm lint in the lint CI job.
 helm template piped into kubeconform or checkov, which you already use for Kubernetes files through Terrascan.
 Keep the Venom suite (section M) pointed at the chart release, not at raw manifests.
 describe the kubectl and Helm install order
+remove /mnt/data pv
