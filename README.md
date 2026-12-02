@@ -60,7 +60,7 @@ The service rounds the average first. Then it selects the status.
 
 The endpoint returns `200` only when all these conditions are true:
 
-- At least half of the senseBoxes, plus one, are reachable.
+- At least half of the senseBoxes, plus one, give a usable reading.
 - The last successful cache write is not older than two cycles (600 seconds).
 - The last successful RustFS write is not older than two cycles (600 seconds).
 
@@ -109,7 +109,7 @@ Kubernetes and CI pass their values as environment variables.
 |---|---|---|
 | `PORT` | Port of the web server. | `8080` |
 | `HOST` | Address of the web server. | `0.0.0.0` |
-| `SENSEBOXES` | senseBox IDs, separated by commas. | `5eba5fbad46fb8001b799786,5a77184229b729001a150c10` |
+| `SENSEBOXES` | senseBox IDs, separated by commas. | `6534539d7551270007664eaa,664375d1eb5aad000763e640` |
 | `S3_ENDPOINT_URL` | URL of the S3-compatible storage (RustFS). | `http://localhost:9000` |
 | `S3_ACCESS_KEY` | Access key of the storage. You can also set `S3_ACCESS_KEY_FILE` to a file path. | `ROOTUSER` |
 | `S3_SECRET_KEY` | Secret key of the storage. You can also set `S3_SECRET_KEY_FILE` to a file path. | (set your own value) |
@@ -121,15 +121,14 @@ Kubernetes and CI pass their values as environment variables.
 
 All variables are required except `S3_REGION`. The service fails at startup when a required variable is missing.
 
-> **Warning:** Do not commit the `.env` file. It is listed in `.gitignore` and `.dockerignore`.
-> Use placeholder values in `.env.example`. Use real secrets only in your local `.env`,
-> in CI secrets, or in Kubernetes Secrets.
+> **Warning:** Do not commit the `.env` file. Use placeholder values in `.env.example`.
+> Use real secrets only in your local `.env`, in the CI secret `DOTENV`, or in Kubernetes Secrets.
 
 ## Requirements
 
 - Python 3.14
 - Docker (for Valkey, RustFS, and the image build)
-- `kubectl` and `kind` (for the Kubernetes steps)
+- `kubectl`, `kind`, and `helm` (for the Kubernetes steps)
 
 ## Run locally
 
@@ -138,7 +137,7 @@ All variables are required except `S3_REGION`. The service fails at startup when
    ```bash
    python -m venv venv
    source venv/bin/activate
-   pip install --require-hashes -r requirements-test.txt
+   pip install --require-hashes -r requirements.txt -r requirements-test.txt
    ```
 
 2. Create a `.env` file from `.env.example`. Set `VKURL=localhost` and
@@ -161,8 +160,7 @@ All variables are required except `S3_REGION`. The service fails at startup when
      rustfs/rustfs:<rustfs-tag>
    ```
 
-   Port `9000` is the S3 API.
-   Make sure the values in `.env` match the keys that you set here.
+   Port `9000` is the S3 API. Make sure the values in `.env` match the keys that you set here.
 
 5. Start the application:
 
@@ -227,7 +225,7 @@ The tests need the same environment variables as the application. Create `.env` 
 
 ### Unit tests
 
-The unit tests in `tests/test_app.py` and `tests/test_*.py` mock RustFS and the openSenseMap API.
+The unit tests in `tests/test_app.py` mock RustFS and the openSenseMap API.
 They use a real Valkey server on `localhost:6379`. Start Valkey before you run them.
 
 > **Warning:** The unit tests run `FLUSHDB` on Valkey before each test. They delete all keys
@@ -251,9 +249,8 @@ pytest -m integration -v
 ```
 
 > **Warning:** The integration tests delete all keys in Valkey database 0. They also delete
-> the stored object in the bucket. They use `S3_BUCKET` for the stored object and create
-> temporary buckets with random names. Use disposable containers only. Set `S3_BUCKET` to a
-> test bucket name when you run them on your own machine.
+> the stored object in the bucket. They create temporary buckets with random names.
+> Use disposable containers only, and set `S3_BUCKET` to a test bucket name.
 
 CI runs the integration tests in the job `integration-tests`.
 
@@ -286,6 +283,13 @@ Check the Dockerfile with Hadolint:
 docker run --rm -i hadolint/hadolint < Dockerfile
 ```
 
+Pre-commit runs isort, black, pylint, and Hadolint on each commit:
+
+```bash
+pre-commit install
+pre-commit run --all-files
+```
+
 ## Docker
 
 Build the image:
@@ -301,7 +305,7 @@ docker run -d -p 8080:8080 --name ddp ddp:test
 curl -s http://localhost:8080/version
 ```
 
-The container runs as the user `nobody` (UID 65534). It uses `tini` as the init process.
+The container runs as UID 65534 and uses `tini` as the init process.
 The image does not contain the `.env` file.
 The container must reach Valkey and RustFS at the addresses in `.env`.
 Use a Docker network, or set the variables with `-e`, when you run all
@@ -311,16 +315,25 @@ CI pushes the image to `ghcr.io/bourbonbourbon/ddp:<version>`.
 
 ## Kubernetes
 
-The folder `k8s/` contains the manifests. `k8s/kustomization.yml` lists all resources.
+The Kubernetes setup has two layers:
+
+| Layer | Tool | Location | Content |
+|---|---|---|---|
+| Infrastructure | `kubectl apply -k` (Kustomize) | `k8s/` | Namespace, Valkey, RustFS, PersistentVolume, NetworkPolicies |
+| Application | `helm upgrade --install` | `k8s/charts/ddp/` | Deployment, Service, ConfigMap |
+
+Do not apply the application with `kubectl apply`. The chart manages the application objects.
 
 | Path | Content |
 |---|---|
-| `kind.yaml` (repository root) | Configuration of the local KIND cluster. Maps ports 80 and 443 to the host. |
-| `k8s/ddp-namespace.yml` | Namespace `ddp`. |
-| `k8s/ddp-secrets.yml` | Secret `rustfs-credentials` for local tests. See the warning below. |
-| `k8s/ddp/` | ConfigMap, Deployment, Service, and NetworkPolicy of the application. |
+| `kind.yaml` | KIND cluster configuration. Maps ports 80 and 443 to the host. |
+| `k8s/kustomization.yml` | Lists the infrastructure resources. |
+| `k8s/ddp-namespace.yml` | Namespace `ddp` with the `restricted` Pod Security level. |
+| `k8s/ddp-secrets.yml` | Commented template for the RustFS Secret. Create the Secret with `kubectl` instead. |
 | `k8s/rustfs/` | PersistentVolume, PersistentVolumeClaim, Deployment, Service, and NetworkPolicy of RustFS. |
 | `k8s/valkey/` | Deployment, Service, and NetworkPolicy of Valkey. |
+| `k8s/ddp/ddp-networkpolicy.yml` | NetworkPolicy of the application. |
+| `k8s/charts/ddp/` | Helm chart of the application. |
 
 The NetworkPolicies allow only these paths:
 
@@ -329,66 +342,86 @@ The NetworkPolicies allow only these paths:
 - The application to RustFS on port `9000`.
 - The application to DNS and to public addresses on port `443`.
 
-### Local KIND setup
+### Install order
 
-1. Create the cluster:
+1. Create the KIND cluster:
 
    ```bash
    kind create cluster --config kind.yaml
    ```
 
-2. Remove `ddp-secrets.yml` from `k8s/kustomization.yml`. Then create the Secret yourself.
-   Use your own values:
+2. Create the namespace and the RustFS Secret. Use your own values. Do not put them in a file in Git:
 
    ```bash
-   kubectl create namespace ddp
+   kubectl create namespace ddp --dry-run=client -o yaml | kubectl apply -f -
    kubectl -n ddp create secret generic rustfs-credentials \
      --from-literal=RUSTFS_ACCESS_KEY=ROOTUSER \
-     --from-literal=RUSTFS_SECRET_KEY='<your-secret>'
+     --from-literal=RUSTFS_SECRET_KEY='<your-secret>' \
+     --dry-run=client -o yaml | kubectl apply -f -
    ```
 
-   > **Warning:** The file `k8s/ddp-secrets.yml` stores the values as base64. Base64 is not
-   > encryption. Do not commit real secret values. Use `kubectl create secret`, or a tool
-   > such as Sealed Secrets, for real values.
+   The second command is safe to run again. It updates the Secret when the values change.
 
-3. Apply the manifests:
+3. Apply the infrastructure:
 
    ```bash
    kubectl apply -k k8s/
-   ```
-
-4. Check the pods. The application pod becomes ready after the first refresh cycle:
-
-   ```bash
    kubectl -n ddp get pods
    ```
 
-5. Open the application from your computer:
+   Wait until `rustfs` and `valkey` show `1/1 Running`.
+
+4. Install the application with Helm:
 
    ```bash
-   kubectl -n ddp port-forward svc/ddp-service 8080:80
-   curl -i http://localhost:8080/version
+   helm lint k8s/charts/ddp
+   helm upgrade --install ddp k8s/charts/ddp -n ddp -f k8s/charts/ddp/values-dev.yaml
+   kubectl -n ddp rollout status deploy/ddp
    ```
 
-   Port-forward works without a load balancer. The service type is `LoadBalancer`.
-   On KIND, a `LoadBalancer` service stays in `<pending>` until you install a load
-   balancer implementation, such as cloud-provider-kind or MetalLB.
+   `helm upgrade --install` works on the first install and on later updates.
 
-The deployment uses the image `ghcr.io/bourbonbourbon/ddp:0.4.4`. The image must exist in GHCR.
-To use a local image, change the image name in `k8s/ddp/ddp-deployment.yml`, load the
-image into KIND with `kind load docker-image ddp:test`, and set `imagePullPolicy` to `IfNotPresent`.
+5. Check the release:
+
+   ```bash
+   helm list -n ddp
+   kubectl -n ddp get pods -l app=ddp
+   kubectl -n ddp port-forward svc/ddp-service 8080:80
+   curl -i http://localhost:8080/readyz
+   ```
+
+   The pod becomes ready after the first refresh. `/readyz` returns `503` until at least
+   four of the six senseBoxes give a usable reading. Check the reason with:
+
+   ```bash
+   kubectl -n ddp logs deploy/ddp
+   ```
+
+The chart values are in `k8s/charts/ddp/values.yaml`. The `senseBoxes` list, the bucket name,
+and the image tag are set there. Change them in `values.yaml` or in an override file such as
+`values-dev.yaml`, then run `helm upgrade` again. A change to the ConfigMap restarts the pods.
+
+### Remove the stack
+
+```bash
+helm uninstall ddp -n ddp
+kubectl delete -k k8s/
+kubectl delete namespace ddp
+```
+
+Run `helm uninstall` first. Otherwise the application pods can restart while the infrastructure is removed.
 
 ### Limitations of the KIND setup
 
-- **RustFS storage uses `hostPath`.** The PersistentVolume stores data at `/mnt/data`
-  on the KIND node. It works only on one node. The data stays on that node and is lost
-  when the KIND cluster is deleted. This is acceptable for a test. Do not use it in production.
-  The path is inside the KIND node container, not on your computer.
+- **RustFS storage uses `hostPath`.** The PersistentVolume stores data at `/mnt/data` on the KIND node.
+  It works only on one node, and the data is lost when the KIND cluster is deleted.
+  The path is inside the KIND node container, not on your computer. Do not use it in production.
 - **Valkey has no persistent storage.** The Valkey deployment uses an `emptyDir` volume.
   The cache is empty after a pod restart. The service refills the cache on the next refresh.
-- **The Valkey manifests are in `k8s/valkey/`.** The Valkey service name is `valkey-service`.
-- **The service type is `LoadBalancer`.** See the local KIND setup above.
-- **The Secret file is for local tests only.** Replace it before you use the cluster for anything else.
+- **The service type is `LoadBalancer`.** On KIND, the service stays in `<pending>` until you
+  install a load balancer implementation, such as cloud-provider-kind or MetalLB. Use
+  `port-forward` until then. To use `ClusterIP`, set `service.type` in `values.yaml`.
+- **The RustFS Secret file is for reference only.** It is commented out, so it has no effect.
 
 ## CI
 
@@ -401,41 +434,53 @@ The jobs run in this order:
 4. `build`: builds the image and pushes it to GHCR. It runs after the test jobs.
 5. `version-check`: runs the image and compares `/version` with `src/version.py`.
 
+Each job that needs settings writes the `.env` file from the repository secret `DOTENV`.
+
 Two more workflows run security checks:
 
 - `scorecard.yml`: OpenSSF Scorecard analysis.
-- `terrascan.yml`: Terrascan scan of the files in `k8s/`.
-
-CI reads the `.env` file from the repository secret `DOTENV`.
+- `terrascan.yml`: Terrascan scan of the Kubernetes files.
 
 ## Project layout
 
 ```
 .
-├── .github/workflows/        CI and security workflows
-├── k8s/                      Kubernetes manifests (kustomization.yml, ddp/, rustfs/, valkey/)
+├── .github/workflows/          CI and security workflows
+├── k8s/
+│   ├── charts/ddp/             Helm chart of the application
+│   ├── ddp/                    NetworkPolicy of the application
+│   ├── rustfs/                 RustFS manifests
+│   ├── valkey/                 Valkey manifests
+│   ├── ddp-namespace.yml       Namespace
+│   ├── ddp-secrets.yml         Commented Secret template
+│   └── kustomization.yml       Infrastructure resources
 ├── src/
-│   ├── app.py                Flask application, scheduler, and endpoints
-│   ├── version.py            Application version
+│   ├── app.py                  Flask application, scheduler, and endpoints
+│   ├── version.py              Application version
 │   └── services/
-│       └── opensensemap.py   Client for the openSenseMap API
+│       └── opensensemap.py     Client for the openSenseMap API
 ├── tests/
-│   ├── integration/          Integration tests with real Valkey and RustFS
-│   └── test_app.py           Unit tests
+│   ├── integration/            Integration tests with real Valkey and RustFS
+│   └── test_app.py             Unit tests
 ├── Dockerfile
 ├── docker-compose.yml
-├── kind.yaml                 KIND cluster configuration
+├── kind.yaml                   KIND cluster configuration
 ├── pytest.ini
 ├── .coveragerc
-├── requirements.txt          Runtime packages (hashes)
-└── requirements-test.txt     Test and lint packages (hashes)
+├── requirements.in             Runtime packages
+├── requirements.txt            Runtime lock file (hashes)
+├── requirements-test.in        Test and lint packages
+└── requirements-test.txt       Test and lint lock file (hashes)
 ```
 
 ## Known limitations
 
 - Each application instance has its own scheduler and its own readiness data.
+  Running more than one replica multiplies the calls to openSenseMap.
 - If Valkey is not available, `/temperature` returns `503`. It does not fetch data directly.
 - The service stores error results in RustFS. It does not store them in Valkey.
+- If openSenseMap has no recent data from most senseBoxes, `/readyz` returns `503`
+  and Kubernetes removes the pods from the Service. The cached data is still valid.
 - The Kubernetes storage uses `hostPath`. See the KIND limitations above.
 
 ## Project status
@@ -450,12 +495,13 @@ Done:
 - [x] Docker image on GHCR
 - [x] OpenSSF Scorecard and Terrascan workflows
 - [x] Docker Compose for the app, Valkey, and RustFS
-- [x] Kubernetes manifests for the application, RustFS, and Valkey
+- [x] Kubernetes manifests for Valkey and RustFS (Kustomize)
+- [x] Helm chart for the application
 
 Open:
 
-- [ ] Helm chart and Kustomize manifests for the infrastructure
-- [ ] Remove the test Secret file from Git and use a Secret tool for real values
+- [ ] Kustomize overlays for the infrastructure in dev and prod
+- [ ] Use a Secret tool (for example Sealed Secrets) for real values
 - [ ] Persistent storage for RustFS and Valkey on a real cluster
 - [ ] Image scanning (Trivy), SonarQube or Semgrep, Dependabot alerts
 - [ ] Build job only on `main` or on version tags
