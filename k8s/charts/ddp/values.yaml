@@ -17,7 +17,7 @@ credentialsSecret: rustfs-credentials
 config:
   port: "8080"
   host: "0.0.0.0"
-  senseBoxes: "5eba5fbad46fb8001b799786,5a77184229b729001a150c10,6448d061258367000707ec8b,5e5fc72957703e001b7b1f0a,5eb3d2ea9724e9001ce71aa9,5f70d5b9a98020001bbd2c89"
+  senseBoxes: "6534539d7551270007664eaa,664375d1eb5aad000763e640,66ddf88f685dd000071ca552,66d635e6d542d600073d57d0,67f5d5f3451372000768f3ff,6612dd80d03a3e0008322126"
   s3EndpointUrl: "http://rustfs-service:9000"
   s3Bucket: "avg-temp"
   s3Object: "avg-temp"
