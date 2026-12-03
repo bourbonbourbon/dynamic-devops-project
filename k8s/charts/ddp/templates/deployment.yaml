@@ -28,21 +28,25 @@ spec:
           type: RuntimeDefault
       initContainers:
         - name: wait-for-valkey
-          image: {{ .Values.initImage }}
+          image: {{ .Values.init.initImage }}
           command: ["sh", "-c", "until nc -z {{ .Values.config.valkeyHost }} {{ .Values.config.valkeyPort }}; do echo waiting for valkey; sleep 2; done"]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
+          resources:
+            {{- toYaml .Values.init.resources | nindent 12 }}
         - name: wait-for-rustfs
-          image: {{ .Values.initImage }}
+          image: {{ .Values.init.initImage }}
           command: ["sh", "-c", "until nc -z {{ .Values.rustfs.serviceName }} 9000; do echo waiting for rustfs; sleep 2; done"]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
+          resources:
+            {{- toYaml .Values.init.resources | nindent 12 }}
       containers:
         - name: ddp
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}{{ if .Values.image.digest }}@{{ .Values.image.digest }}{{ end }}"
