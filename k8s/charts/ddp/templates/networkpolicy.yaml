@@ -1,8 +1,9 @@
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: ddp-restrict-traffic
-  namespace: ddp
+  name: {{ include "ddp.name" . }}-restrict-traffic
+  labels:
+    {{- include "ddp.labels" . | nindent 4 }}
 spec:
   podSelector:
     matchLabels:
@@ -21,7 +22,7 @@ spec:
               app: valkey
       ports:
         - protocol: TCP
-          port: 6379
+          port: {{ .Values.config.valkeyPort | int }}
     - to:
         - podSelector:
             matchLabels:
@@ -30,7 +31,9 @@ spec:
         - protocol: TCP
           port: 9000
     - to:
-        - namespaceSelector: {}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
           podSelector:
             matchLabels:
               k8s-app: kube-dns

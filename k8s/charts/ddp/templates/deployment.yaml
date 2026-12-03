@@ -28,7 +28,7 @@ spec:
           type: RuntimeDefault
       initContainers:
         - name: wait-for-valkey
-          image: busybox:1.38
+          image: {{ .Values.initImage }}
           command: ["sh", "-c", "until nc -z {{ .Values.config.valkeyHost }} {{ .Values.config.valkeyPort }}; do echo waiting for valkey; sleep 2; done"]
           securityContext:
             allowPrivilegeEscalation: false
@@ -36,8 +36,8 @@ spec:
             capabilities:
               drop: ["ALL"]
         - name: wait-for-rustfs
-          image: busybox:1.38
-          command: ["sh", "-c", "until nc -z rustfs-service 9000; do echo waiting for rustfs; sleep 2; done"]
+          image: {{ .Values.initImage }}
+          command: ["sh", "-c", "until nc -z {{ .Values.rustfs.serviceName }} 9000; do echo waiting for rustfs; sleep 2; done"]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

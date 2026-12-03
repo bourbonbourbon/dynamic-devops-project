@@ -11,4 +11,3 @@ resources:
   - valkey/valkey-deployment.yml
   - valkey/valkey-service.yml
   - valkey/valkey-networkpolicy.yml
-  - ddp/ddp-networkpolicy.yml

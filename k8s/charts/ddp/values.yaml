@@ -18,12 +18,16 @@ config:
   port: "8080"
   host: "0.0.0.0"
   senseBoxes: "6534539d7551270007664eaa,664375d1eb5aad000763e640,66ddf88f685dd000071ca552,66d635e6d542d600073d57d0,67f5d5f3451372000768f3ff,6612dd80d03a3e0008322126"
-  s3EndpointUrl: "http://rustfs-service:9000"
   s3Bucket: "avg-temp"
   s3Object: "avg-temp"
   s3Region: "us-east-1"
   valkeyHost: "valkey-service"
   valkeyPort: "6379"
+
+initImage: busybox:1.38
+
+rustfs:
+  serviceName: rustfs-service
 
 resources:
   requests:

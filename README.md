@@ -332,7 +332,7 @@ Do not apply the application with `kubectl apply`. The chart manages the applica
 | `k8s/ddp-secrets.yml` | Commented template for the RustFS Secret. Create the Secret with `kubectl` instead. |
 | `k8s/rustfs/` | PersistentVolume, PersistentVolumeClaim, Deployment, Service, and NetworkPolicy of RustFS. |
 | `k8s/valkey/` | Deployment, Service, and NetworkPolicy of Valkey. |
-| `k8s/ddp/ddp-networkpolicy.yml` | NetworkPolicy of the application. |
+| `k8s/charts/ddp/templates/networkpolicy.yaml` | NetworkPolicy of the application. |
 | `k8s/charts/ddp/` | Helm chart of the application. |
 
 The NetworkPolicies allow only these paths:

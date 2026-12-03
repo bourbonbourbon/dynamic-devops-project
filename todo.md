@@ -61,7 +61,7 @@
   - [x]Stored data is no older than two cycles.
 - [x]Confirm the status thresholds (**decide**). The current rules leave gaps between 10 and 11 and between 36 and 37.
 - [x]Confirm that `/version`, `/temperature`, and `/metrics` return the values the spec requires.
-- [ ]Use Conventional Commits for all new commits. Add a commit message check in CI if you want enforcement.
+- [ ]Use Conventional Commits for all new commits. Add a commit message check in CI for enforcement.
 
 ## E. Tests
 
@@ -143,7 +143,7 @@
 - [ ]Add `helm lint` to the lint CI job.
 - [ ]Run `helm template` in CI and pipe the rendered manifests into Kubeconform or Checkov for validation.
 - [ ]Automate application version upgrades where appropriate.
-- [ ]Automatically upgrade dependencies and versions using Dependabot or an equivalent automation mechanism.
+- [x]Automatically upgrade dependencies and versions using Dependabot or an equivalent automation mechanism.
 
 ## I. Kubernetes core manifests
 
@@ -175,7 +175,7 @@
 ## J. Helm and Kustomize
 
 - [x]Create a Helm chart for the application (checklist item 5.3).
-- [ ]Move all hardcoded values into `values.yaml`.
+- [x]Move all hardcoded values into `values.yaml`.
 - [x]Add a `values-dev.yaml` file.
 - [ ]Run `helm lint` and `helm template` in CI.
 - [x]Create Kustomize manifests for the infrastructure resources, such as Valkey and RustFS (checklist item 5.3).
@@ -191,17 +191,15 @@
 ## K. Infrastructure as Code and cloud infrastructure
 
 - [ ]Choose a cloud provider or a local emulator (**decide**). The README suggests the free tier of a cloud provider or a local emulator.
-- [ ]Create an AWS user for the project with least-privilege permissions.
+- [ ]Create an Azure user for the project with least-privilege permissions.
 - [ ]Create the account and the project for the chosen provider.
-- [ ]Create an OpenShift cluster for the IaC deployment.
 - [ ]Decide whether to use Terraform or OpenTofu and use it consistently. The topics list includes OpenTofu, but the README checklist says Terraform (**decide**).
-- [ ]Write the Terraform/OpenTofu code to create the Kubernetes or OpenShift cluster.
+- [ ]Write the Terraform/OpenTofu code to create the Kubernetes cluster.
 - [ ]Configure a remote state backend.
 - [ ]Add variables and outputs.
 - [ ]Run `terraform fmt`, `terraform validate`, and a security scanner (such as tfsec or Checkov) in CI.
 - [ ]Apply the infrastructure code and confirm the cluster works.
 - [ ]Add a README section that explains how to create the cluster.
-- [ ]Decide whether to use OpenShift (`todo.txt` item 2). If you use it, add the steps for it. If not, delete the item.
 
 ## L. Observability
 
@@ -270,7 +268,7 @@
 - [ ]Add or confirm Semgrep or SonarQube code scanning.
 - [ ]Configure the SonarQube Quality Gate check if SonarQube/SonarCloud is selected.
 - [ ]Confirm that the Quality Gate blocks merging when required quality conditions fail.
-- [ ]Review the security configuration of AWS credentials and Kubernetes service accounts.
+- [ ]Review the security configuration of Azure credentials and Kubernetes service accounts.
 - [ ]Evaluate Kata Containers as an optional additional workload-isolation layer.
 
 ## Q. Documentation
@@ -285,7 +283,7 @@
   - [ ]Cluster creation steps.
   - [ ]Deployment steps.
   - [ ]Rollback steps.
-  - [ ]AWS and OpenShift infrastructure setup.
+  - [ ]Azure infrastructure setup.
   - [ ]Helm chart installation and upgrade instructions.
   - [ ]Security and secret-management instructions.
 - [ ]Document each phase as a pull request description.
