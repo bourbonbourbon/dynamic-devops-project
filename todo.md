@@ -302,3 +302,8 @@
 - [ ]Record the final state in the README.
 - [ ]Confirm that the released container image is signed if image signing is adopted.
 - [ ]Confirm that the release image passed Trivy scanning.
+
+
+use pike
+Microsoft.OperationsManagement and Microsoft.OperationalInsights
+get bash history add in readme.md

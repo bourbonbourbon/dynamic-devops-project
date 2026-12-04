@@ -4,7 +4,7 @@ metadata:
   name: rustfs-data
   namespace: ddp
 spec:
-  storageClassName: manual
+  storageClassName: managed
   accessModes: ["ReadWriteOnce"]
   resources:
     requests:
