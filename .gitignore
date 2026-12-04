@@ -6,3 +6,9 @@ coverage.xml
 htmlcov/
 .env
 rustfs-data/
+infra/envs/*.backend.hcl
+infra/envs/prod.tfvars
+!infra/envs/*.example
+infra/.terraform
+infra/tfplan
+infra/.terraform.lock.hcl

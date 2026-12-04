@@ -1,0 +1,12 @@
+subscription_id   = "subscription_id"
+location          = "location"
+prefix            = "ddpprod"
+node_vm_size      = "Standard_D2as_v6"
+node_count        = 1
+system_node_count = 1
+
+tags = {
+  project     = "ddp"
+  environment = "prod"
+  managed_by  = "terraform"
+}
