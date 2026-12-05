@@ -573,6 +573,10 @@ Apply the infrastructure manifests, then the Helm chart:
 
 ```bash
 kubectl create namespace ddp --dry-run=client -o yaml | kubectl apply -f -
+kubectl -n ddp create secret generic rustfs-credentials \
+   --from-literal=RUSTFS_ACCESS_KEY=ROOTUSER \
+   --from-literal=RUSTFS_SECRET_KEY='<your-secret>' \
+   --dry-run=client -o yaml | kubectl apply -f -
 kubectl apply -k k8s/
 helm upgrade --install ddp k8s/charts/ddp -n ddp -f k8s/charts/ddp/values-dev.yaml
 ```

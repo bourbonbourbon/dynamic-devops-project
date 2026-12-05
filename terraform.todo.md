@@ -1,10 +1,6 @@
-- [ ] **Service type:** Confirm the `LoadBalancer` service gets a real external IP; remove the KIND port-forward workaround.
 - [ ] **Ingress:** Enable the app routing add-on in Terraform (`web_app_routing`) or install the NGINX controller with Helm. Add the ingress rule to the chart and set `ingressClassName: nginx`.
 - [ ] **Secrets:** Replace `kubectl create secret` with Key Vault and the CSI driver, or with Sealed Secrets. Keep the Secret name unchanged so the chart does not need to change.
 - [ ] **Network policy:** Test the chart NetworkPolicy again. Check whether DNS and egress rules need the AKS DNS address.
-- [ ] Deploy in the same order as before:
-  - [ ] `kubectl apply -k k8s/`
-  - [ ] `helm upgrade --install ddp k8s/charts/ddp -n ddp -f k8s/charts/ddp/values-dev.yaml`
 
 ## Phase 6: Automate with GitHub Actions
 
@@ -26,14 +22,5 @@
 
 ## Mapping to your checklist (section K)
 
-- [ ] Choose a cloud provider — Decisions table (Azure).
 - [ ] Create an Azure user — Phase 0 and Phase 6 (use an Entra ID identity, not a user object).
-- [ ] Choose Terraform or OpenTofu — Decisions table (Terraform).
-- [ ] Write the code for the cluster — Phase 3.
-- [ ] Configure a remote state backend — Phase 2.
-- [ ] Add variables and outputs — Phase 3 (`variables.tf`, `outputs.tf`).
 - [ ] Run `fmt`, `validate`, and a scanner in CI — Phase 6.
-- [ ] Apply and confirm the cluster works — Phase 4.
-- [ ] Add a README section documenting Phases 2 to 4 after you finish.
-- [ ] Keep the README and state-bootstrap commands in the repository so anyone can rebuild the environment.
-- [ ] Do not commit `*.tfstate`, `*.tfvars` with secrets, or plan files; add them to `.gitignore`.

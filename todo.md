@@ -201,7 +201,7 @@
 - [x]Apply the infrastructure code and confirm the cluster works.
 - [x]Add a README section that explains how to create the cluster.
 - [ ] Use Pike (https://github.com/JamesWoolfenden/pike) for permissions.
-- [ ] Add a Terraform entry for the `Microsoft.OperationsManagement` solutions resource, since it isn’t managed by Terraform after the AKS cluster is up.
+- [x] Add a Terraform entry for the `Microsoft.OperationsManagement` solutions resource, since it isn’t managed by Terraform after the AKS cluster is up.
 
 ## L. Observability
 

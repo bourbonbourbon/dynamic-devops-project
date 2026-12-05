@@ -39,6 +39,8 @@ resource "azurerm_kubernetes_cluster" "this" {
   dns_prefix          = local.name
   sku_tier            = "Free"
 
+  depends_on = [terraform_data.container_insights_cleanup]
+
   local_account_disabled       = true
   oidc_issuer_enabled          = true
   workload_identity_enabled    = true
@@ -113,4 +115,19 @@ resource "azurerm_role_assignment" "me_aks_admin" {
   scope                = azurerm_kubernetes_cluster.this.id
   role_definition_name = "Azure Kubernetes Service RBAC Cluster Admin"
   principal_id         = data.azurerm_client_config.current.object_id
+}
+
+locals {
+  container_insights_id = "/subscriptions/${var.subscription_id}/resourceGroups/${azurerm_resource_group.this.name}/providers/Microsoft.OperationsManagement/solutions/ContainerInsights(${azurerm_log_analytics_workspace.this.name})"
+}
+
+resource "terraform_data" "container_insights_cleanup" {
+  input = local.container_insights_id
+
+  depends_on = [azurerm_log_analytics_workspace.this]
+
+  provisioner "local-exec" {
+    when    = destroy
+    command = "az resource delete --ids '${self.input}' || true"
+  }
 }
