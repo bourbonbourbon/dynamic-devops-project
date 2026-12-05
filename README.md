@@ -129,6 +129,9 @@ All variables are required except `S3_REGION`. The service fails at startup when
 - Python 3.14
 - Docker (for Valkey, RustFS, and the image build)
 - `kubectl`, `kind`, and `helm` (for the Kubernetes steps)
+- terraform (version 1.17.x)
+- az (Azure CLI)
+- kubelogin
 
 ## Run locally
 
@@ -411,7 +414,200 @@ kubectl delete namespace ddp
 
 Run `helm uninstall` first. Otherwise the application pods can restart while the infrastructure is removed.
 
-### Limitations of the KIND setup
+## Infrastructure (Terraform on AKS)
+
+The AKS cluster is created with Terraform. The state is stored in an Azure Storage
+account, and the cluster uses the Azure Kubernetes Service (AKS) with managed disks.
+
+### Components
+
+| Resource | Purpose |
+|---|---|
+| Resource group `rg-<prefix>` | Holds all resources for one environment. |
+| Virtual network and subnet | Network for the cluster nodes. |
+| Log Analytics workspace | Stores container logs and cluster events. |
+| AKS cluster `aks-<prefix>` | Kubernetes control plane with Entra ID and Azure RBAC. |
+| System node pool | Runs system components only. |
+| User node pool | Runs the application. |
+
+The cluster uses:
+
+- Azure RBAC for Kubernetes authorization, and local accounts are disabled.
+- Workload identity and the OIDC issuer.
+- The Azure network policy engine, which enforces the Kubernetes NetworkPolicies in the Helm chart.
+- Managed OS disks (`os_disk_type = "Managed"`). These disks persist when a node stops, and Azure replicates them.
+
+### Storage class for RustFS
+
+RustFS uses a PersistentVolumeClaim with the storage class `managed-csi`. AKS provides this
+class, and it creates an Azure Managed Disk when the claim is made. The hostPath
+PersistentVolume used for KIND is not used on AKS.
+
+Check the class and the claim:
+
+```bash
+kubectl get storageclass
+kubectl -n ddp get pvc rustfs-data
+```
+
+The claim must show `Bound`.
+
+### Prerequisites
+
+- Azure CLI (`az`), signed in with `az login`.
+- Terraform 1.17.x.
+- `kubelogin`, for Entra ID login to the cluster.
+- A storage account for the Terraform state, created once (see below).
+
+### Register the resource providers
+
+Azure creates a resource only when the resource provider is registered in the subscription.
+A new subscription often has only some providers registered, so `terraform apply` can fail with
+a `MissingSubscriptionRegistration` error. Register the providers once per subscription before
+you apply.
+
+| Provider | Used for |
+|---|---|
+| `Microsoft.ContainerService` | AKS cluster and node pools. |
+| `Microsoft.Network` | Virtual network, subnet, and load balancer. |
+| `Microsoft.Compute` | Virtual machine scale sets for the node pools, and managed disks. |
+| `Microsoft.Storage` | Terraform state storage account, and the blobs used by the app. |
+| `Microsoft.OperationalInsights` | Log Analytics workspace. |
+| `Microsoft.OperationsManagement` | Monitoring solutions that AKS uses with the Log Analytics workspace. |
+| `Microsoft.ContainerRegistry` | Azure Container Registry, if you use one. |
+| `Microsoft.Authorization` | Role assignments created by Terraform. Usually registered by default. |
+| `Microsoft.ManagedIdentity` | Managed identities used by AKS and workload identity. |
+
+Register the providers with the Azure CLI:
+
+```bash
+for p in Microsoft.ContainerService Microsoft.Network Microsoft.Compute Microsoft.Storage \
+         Microsoft.OperationalInsights Microsoft.OperationsManagement \
+         Microsoft.ContainerRegistry Microsoft.ManagedIdentity; do
+  az provider register --namespace "$p"
+done
+```
+
+Registration runs in the background. Check the status until each provider shows `Registered`:
+
+```bash
+az provider list --query "[?registrationState!='Registered' && (namespace=='Microsoft.ContainerService' || namespace=='Microsoft.OperationalInsights' || namespace=='Microsoft.OperationsManagement' || namespace=='Microsoft.Network' || namespace=='Microsoft.Compute' || namespace=='Microsoft.Storage')].{namespace:namespace, state:registrationState}" -o table
+```
+
+The command must print an empty table when every provider is registered. Wait a few minutes,
+then run it again if it lists any provider.
+
+To check one provider:
+
+```bash
+az provider show --namespace Microsoft.OperationalInsights --query registrationState -o tsv
+```
+
+### State storage
+
+Create the storage account and the container once:
+
+```bash
+az group create -n rg-tfstate -l <region>
+az storage account create -n <storage-account> -g rg-tfstate -l <region> \
+  --sku Standard_LRS --min-tls-version TLS1_2 \
+  --allow-blob-public-access false --allow-shared-key-access false
+az storage container create --name tfstate \
+  --account-name <storage-account> --auth-mode login
+```
+
+Give your user the `Storage Blob Data Contributor` role on the storage account. With shared
+keys disabled, the Owner or Contributor role does not allow blob data access.
+
+Allow your current IP address in the storage firewall:
+
+```bash
+az storage account network-rule add -n <storage-account> -g rg-tfstate --ip-address <your-ip>
+```
+
+### Configuration files
+
+Real values stay out of Git. Commit only the `.example` files:
+
+| File | In Git | Content |
+|---|---|---|
+| `infra/envs/prod.tfvars.example` | Yes | Placeholder values. |
+| `infra/envs/prod.tfvars` | No | Region, prefix, and VM size. |
+| `infra/envs/prod.backend.hcl.example` | Yes | Placeholder storage account name. |
+| `infra/envs/prod.backend.hcl` | No | Storage account name. |
+
+Set the subscription ID as an environment variable, not in a file:
+
+```bash
+export TF_VAR_subscription_id="<subscription-id>"
+```
+
+### Deploy
+
+Run these commands from the `infra/` folder:
+
+```bash
+terraform init \
+  -backend-config="storage_account_name=<storage-account>" \
+  -backend-config="container_name=tfstate" \
+  -backend-config="key=prod.terraform.tfstate"
+
+terraform fmt -recursive
+terraform validate
+terraform plan -var-file=envs/prod.tfvars -out=tfplan
+terraform apply tfplan
+```
+
+Get the cluster credentials:
+
+```bash
+az aks get-credentials -g "$(terraform output -raw resource_group_name)" \
+  -n "$(terraform output -raw aks_cluster_name)" --overwrite-existing
+kubelogin convert-kubeconfig -l azurecli
+kubectl get nodes
+```
+
+### Deploy the application
+
+Apply the infrastructure manifests, then the Helm chart:
+
+```bash
+kubectl create namespace ddp --dry-run=client -o yaml | kubectl apply -f -
+kubectl apply -k k8s/
+helm upgrade --install ddp k8s/charts/ddp -n ddp -f k8s/charts/ddp/values-dev.yaml
+```
+
+### Cost control
+
+The cluster and the Log Analytics workspace cost money while they run. Stop the cluster when
+you do not use it:
+
+```bash
+az aks stop -g "$(terraform output -raw resource_group_name)" -n "$(terraform output -raw aks_cluster_name)"
+```
+
+Destroy the environment at the end of a study session. Remove the Helm release first, because
+it creates Azure load balancers that Terraform does not manage:
+
+```bash
+helm uninstall ddp -n ddp
+kubectl delete -k k8s/
+terraform destroy -var-file=envs/prod.tfvars
+```
+
+### Logs
+
+Open the AKS cluster in the Azure portal, then **Monitoring > Insights**. You can run KQL
+queries against the workspace, for example:
+
+```kusto
+ContainerLogV2
+| where ContainerName == "ddp"
+| where LogMessage contains "senseBox"
+| order by TimeGenerated desc
+```
+
+### Limitations of the local KIND setup
 
 - **RustFS storage uses `hostPath`.** The PersistentVolume stores data at `/mnt/data` on the KIND node.
   It works only on one node, and the data is lost when the KIND cluster is deleted.
@@ -422,6 +618,7 @@ Run `helm uninstall` first. Otherwise the application pods can restart while the
   install a load balancer implementation, such as cloud-provider-kind or MetalLB. Use
   `port-forward` until then. To use `ClusterIP`, set `service.type` in `values.yaml`.
 - **The RustFS Secret file is for reference only.** It is commented out, so it has no effect.
+- The AKS setup uses managed disks. See Infrastructure.
 
 ## CI
 
@@ -446,6 +643,16 @@ Two more workflows run security checks:
 ```
 .
 ├── .github/workflows/          CI and security workflows
+├── infra
+│   ├── backend.tf
+│   ├── envs
+│   │   ├── prod.backend.hcl.example
+│   │   └── prod.tfvars.example
+│   ├── main.tf
+│   ├── outputs.tf
+│   ├── providers.tf
+│   ├── variables.tf
+│   └── versions.tf
 ├── k8s/
 │   ├── charts/ddp/             Helm chart of the application
 │   ├── ddp/                    NetworkPolicy of the application
@@ -482,6 +689,8 @@ Two more workflows run security checks:
 - If openSenseMap has no recent data from most senseBoxes, `/readyz` returns `503`
   and Kubernetes removes the pods from the Service. The cached data is still valid.
 - The Kubernetes storage uses `hostPath`. See the KIND limitations above.
+- The AKS cluster has a public API endpoint, and the state storage account allows access from selected IP addresses only
+- Azure resource providers must be registered in the subscription before Terraform runs.
 
 ## Project status
 
@@ -497,15 +706,17 @@ Done:
 - [x] Docker Compose for the app, Valkey, and RustFS
 - [x] Kubernetes manifests for Valkey and RustFS (Kustomize)
 - [x] Helm chart for the application
+- [x] Terraform for the Kubernetes cluster
+- [x] Persistent storage for RustFS on a real cluster
+- [x] Dependabot alerts
 
 Open:
 
 - [ ] Kustomize overlays for the infrastructure in dev and prod
 - [ ] Use a Secret tool (for example Sealed Secrets) for real values
-- [ ] Persistent storage for RustFS and Valkey on a real cluster
-- [ ] Image scanning (Trivy), SonarQube or Semgrep, Dependabot alerts
+- [ ] Image scanning (Trivy), SonarQube or Semgrep, 
+- [ ] Terraform state backend hardening (private endpoint)
 - [ ] Build job only on `main` or on version tags
-- [ ] Terraform for the Kubernetes cluster
 - [ ] Grafana for logs and metrics
 - [ ] End-to-end tests with Venom
 - [ ] Continuous delivery with Argo CD, ExternalDNS, and Cert-Manager

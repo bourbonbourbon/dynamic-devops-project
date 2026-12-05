@@ -190,16 +190,18 @@
 
 ## K. Infrastructure as Code and cloud infrastructure
 
-- [ ]Choose a cloud provider or a local emulator (**decide**). The README suggests the free tier of a cloud provider or a local emulator.
+- [x]Choose a cloud provider or a local emulator (**decide**). The README suggests the free tier of a cloud provider or a local emulator.
 - [ ]Create an Azure user for the project with least-privilege permissions.
-- [ ]Create the account and the project for the chosen provider.
-- [ ]Decide whether to use Terraform or OpenTofu and use it consistently. The topics list includes OpenTofu, but the README checklist says Terraform (**decide**).
-- [ ]Write the Terraform/OpenTofu code to create the Kubernetes cluster.
-- [ ]Configure a remote state backend.
-- [ ]Add variables and outputs.
+- [x]Create the account and the project for the chosen provider.
+- [x]Decide whether to use Terraform or OpenTofu and use it consistently. The topics list includes OpenTofu, but the README checklist says Terraform (**decide**).
+- [x]Write the Terraform/OpenTofu code to create the Kubernetes cluster.
+- [x]Configure a remote state backend.
+- [x]Add variables and outputs.
 - [ ]Run `terraform fmt`, `terraform validate`, and a security scanner (such as tfsec or Checkov) in CI.
-- [ ]Apply the infrastructure code and confirm the cluster works.
-- [ ]Add a README section that explains how to create the cluster.
+- [x]Apply the infrastructure code and confirm the cluster works.
+- [x]Add a README section that explains how to create the cluster.
+- [ ] Use Pike (https://github.com/JamesWoolfenden/pike) for permissions.
+- [ ] Add a Terraform entry for the `Microsoft.OperationsManagement` solutions resource, since it isn’t managed by Terraform after the AKS cluster is up.
 
 ## L. Observability
 
@@ -265,7 +267,7 @@
 - [ ]Evaluate replacing Terrascan with Checkov for Kubernetes and infrastructure security scanning.
 - [ ]If Checkov is selected, migrate the relevant CI checks and confirm that all existing security rules are covered.
 - [ ]Run kube-hunter against the deployed cluster and review the findings.
-- [ ]Add or confirm Semgrep or SonarQube code scanning.
+- [ ]Add or confirm SAzure resource providers must be registered in the subscription before Terraform runs.emgrep or SonarQube code scanning.
 - [ ]Configure the SonarQube Quality Gate check if SonarQube/SonarCloud is selected.
 - [ ]Confirm that the Quality Gate blocks merging when required quality conditions fail.
 - [ ]Review the security configuration of Azure credentials and Kubernetes service accounts.
@@ -302,8 +304,3 @@
 - [ ]Record the final state in the README.
 - [ ]Confirm that the released container image is signed if image signing is adopted.
 - [ ]Confirm that the release image passed Trivy scanning.
-
-
-use pike
-Microsoft.OperationsManagement and Microsoft.OperationalInsights
-get bash history add in readme.md
