@@ -1,4 +1,4 @@
-boto3==1.44.5
+boto3==1.44.17
 botocore==1.44.17
 Flask==3.1.3
 prometheus_client==0.26.0
