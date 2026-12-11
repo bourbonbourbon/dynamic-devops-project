@@ -12,9 +12,9 @@ boto3==1.44.17 \
     --hash=sha256:80d1c0e1df3194d3c4ef1cddec3eaa9a1cb05ac8b3d71f4551ee817334c6ca3a \
     --hash=sha256:ecd7ced3f141b2cbab6cfcf57184f6e4c1ce80983df2c0a89af6bf7902934caf
     # via -r requirements.in
-botocore==1.44.17 \
-    --hash=sha256:3e1356f17ab45d2db18a34bfbf0a7830cd7997c30ef6e54d760d3eec58f49fcf \
-    --hash=sha256:baea5535b4dbfd2fadfaefcfadffa55846f6884f6284f489787b874c97f0a89d
+botocore==1.44.21 \
+    --hash=sha256:34ec56405f4fc3a55c26062c3cdf15dcd93b54e9fdceccbe44637560a66ae984 \
+    --hash=sha256:fef991323c5a2eb9beb64fbb90e955464596ff697aa5271edaa93e243139c354
     # via
     #   -r requirements.in
     #   boto3
